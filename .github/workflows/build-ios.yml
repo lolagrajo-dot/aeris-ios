@@ -1,0 +1,66 @@
+name: Build Aeris iOS IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure 1024x1024 RGB AppIcon
+        run: |
+          ICON="Aeris/Assets.xcassets/AppIcon.appiconset/icon.png"
+          if [ -f "$ICON" ]; then
+            sips -z 1024 1024 "$ICON" --out "$ICON" || true
+          fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned Release app for iPhone
+        run: |
+          xcodebuild \
+            -project Aeris.xcodeproj \
+            -scheme Aeris \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO \
+            clean build
+
+      - name: Package Aeris.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Aeris.app Payload/
+          zip -r -9 Aeris.ipa Payload
+          ls -lh Aeris.ipa
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aeris-iOS-IPA
+          path: Aeris.ipa
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-v1.0.0"
+          gh release delete "$TAG" -y || true
+          gh release create "$TAG" Aeris.ipa \
+            --title "Aeris para iPhone (v1.0.0)" \
+            --notes "Compilación nativa de Aeris para iPhone (iOS 16+, sin firma). Instálala con Sideloadly, AltStore o TrollStore."
