@@ -274,11 +274,11 @@ final class YouTubeMusicClient {
                 return
             }
             for (_, v) in dict {
-                collectTracks(from: v, seen: &seen, out: &tracks)
+                collectTracks(from: v, seen: &seen, out: &out)
             }
         } else if let arr = node as? [Any] {
             for elem in arr {
-                collectTracks(from: elem, seen: &seen, out: &tracks)
+                collectTracks(from: elem, seen: &seen, out: &out)
             }
         }
     }
